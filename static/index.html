@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Manager</title>
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --fg-color: #d4d4d4;
+            --accent: #4a9eff;
+            --success: #4ec9b0;
+            --warning: #ce9178;
+            --border: #404040;
+            --highlight: #2d2d2d;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            background: var(--bg-color);
+            color: var(--fg-color);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        h1, h2, h3 { margin-bottom: 15px; }
+        
+        h1 { 
+            border-bottom: 2px solid var(--accent); 
+            padding-bottom: 10px;
+            color: var(--accent);
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+        
+        .tab {
+            background: var(--bg-color);
+            border: 1px solid var(--border);
+            color: var(--fg-color);
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+        
+        .tab:hover { background: var(--highlight); }
+        
+        .tab.active {
+            background: var(--accent);
+            color: var(--bg-color);
+            border-color: var(--accent);
+        }
+        
+        .panel {
+            display: none;
+            background: var(--highlight);
+            border: 1px solid var(--border);
+            padding: 15px;
+        }
+        
+        .panel.active { display: block; }
+        
+        .device-card, .connection-card, .network-card {
+            background: var(--bg-color);
+            border: 1px solid var(--border);
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .device-info, .connection-info {
+            flex: 1;
+        }
+        
+        .device-name, .connection-name {
+            font-size: 1.1em;
+            color: var(--accent);
+            margin-bottom: 5px;
+        }
+        
+        .device-details, .connection-details {
+            font-size: 0.85em;
+            color: #888;
+        }
+        
+        .status {
+            padding: 5px 10px;
+            border-radius: 3px;
+            font-size: 0.85em;
+        }
+        
+        .status.connected { background: var(--success); color: var(--bg-color); }
+        .status.disconnected { background: var(--warning); color: var(--bg-color); }
+        .status.activating { background: var(--accent); color: var(--bg-color); }
+        
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        button {
+            background: var(--bg-color);
+            border: 1px solid var(--border);
+            color: var(--fg-color);
+            padding: 8px 15px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+        
+        button:hover {
+            background: var(--accent);
+            color: var(--bg-color);
+        }
+        
+        button.danger:hover {
+            background: #f44336;
+        }
+        
+        button.success:hover {
+            background: var(--success);
+        }
+        
+        .wifi-signal {
+            display: inline-block;
+            margin-right: 5px;
+        }
+        
+        .wifi-signal .bar {
+            display: inline-block;
+            width: 4px;
+            background: var(--border);
+            margin-right: 1px;
+        }
+        
+        .wifi-signal .bar.active {
+            background: var(--success);
+        }
+        
+        .signal-1 .bar:nth-child(n+2) { background: var(--success); }
+        .signal-2 .bar:nth-child(n+3) { background: var(--success); }
+        .signal-3 .bar:nth-child(n+4) { background: var(--success); }
+        .signal-4 .bar { background: var(--success); }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 100;
+        }
+        
+        .modal.active { display: flex; align-items: center; justify-content: center; }
+        
+        .modal-content {
+            background: var(--bg-color);
+            border: 1px solid var(--border);
+            padding: 20px;
+            min-width: 400px;
+            max-width: 500px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #888;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 8px;
+            background: var(--highlight);
+            border: 1px solid var(--border);
+            color: var(--fg-color);
+            font-family: inherit;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+        
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .checkbox-group input {
+            width: auto;
+        }
+        
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #888;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .security-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            background: var(--success);
+            color: var(--bg-color);
+            font-size: 0.7em;
+            border-radius: 2px;
+            margin-left: 10px;
+        }
+        
+        .network-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .network-row:hover {
+            background: var(--highlight);
+        }
+        
+        .network-ssid {
+            color: var(--accent);
+            font-weight: bold;
+        }
+        
+        .network-meta {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            color: #666;
+            font-size: 0.85em;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .scanning {
+            animation: pulse 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⬢ Network Manager</h1>
+        
+        <div class="tabs">
+            <button class="tab active" data-tab="devices">Devices</button>
+            <button class="tab" data-tab="wifi">Wi-Fi</button>
+            <button class="tab" data-tab="connections">Connections</button>
+        </div>
+        
+        <div id="devices" class="panel active">
+            <div class="toolbar">
+                <h2>Network Devices</h2>
+                <button onclick="loadDevices()">↻ Refresh</button>
+            </div>
+            <div id="devices-list"></div>
+        </div>
+        
+        <div id="wifi" class="panel">
+            <div class="toolbar">
+                <h2>Wi-Fi Networks</h2>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <label class="checkbox-group">
+                        <input type="checkbox" id="wifi-toggle" onchange="toggleWiFi(this.checked)">
+                        Wi-Fi Enabled
+                    </label>
+                    <button onclick="scanWiFi()">⇄ Scan</button>
+                </div>
+            </div>
+            <div id="wifi-list"></div>
+        </div>
+        
+        <div id="connections" class="panel">
+            <div class="toolbar">
+                <h2>Saved Connections</h2>
+                <div style="display: flex; gap: 10px;">
+                    <button onclick="showConnectionModal('wifi')">+ Wi-Fi</button>
+                    <button onclick="showConnectionModal('ethernet')">+ Ethernet</button>
+                    <button onclick="loadConnections()">↻ Refresh</button>
+                </div>
+            </div>
+            <div id="connections-list"></div>
+        </div>
+    </div>
+    
+    <div id="connection-modal" class="modal">
+        <div class="modal-content">
+            <h2 id="modal-title">New Connection</h2>
+            <form id="connection-form">
+                <div class="form-group">
+                    <label>Connection Name</label>
+                    <input type="text" name="name" required>
+                </div>
+                <div id="wifi-fields">
+                    <div class="form-group">
+                        <label>SSID</label>
+                        <input type="text" name="ssid" id="ssid-input">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" name="password">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>IPv4 Address (optional)</label>
+                    <input type="text" name="ip_address" placeholder="192.168.1.100/24">
+                </div>
+                <div class="form-group">
+                    <label>Gateway (optional)</label>
+                    <input type="text" name="gateway" placeholder="192.168.1.1">
+                </div>
+                <div class="form-group">
+                    <label>DNS (optional)</label>
+                    <input type="text" name="dns" placeholder="8.8.8.8 8.8.4.4">
+                </div>
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" name="auto_connect" id="auto-connect" checked>
+                    <label for="auto-connect">Auto-connect</label>
+                </div>
+                <input type="hidden" name="type" id="conn-type">
+                <div class="actions" style="justify-content: flex-end;">
+                    <button type="button" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="success">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="wifi-connect-modal" class="modal">
+        <div class="modal-content">
+            <h2>Connect to Wi-Fi</h2>
+            <form id="wifi-connect-form">
+                <div class="form-group">
+                    <label>Network</label>
+                    <input type="text" name="ssid" id="wifi-ssid" readonly style="background: var(--highlight);">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" name="password" required>
+                </div>
+                <div class="actions" style="justify-content: flex-end;">
+                    <button type="button" onclick="closeWifiModal()">Cancel</button>
+                    <button type="submit" class="success">Connect</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let currentDevices = [];
+        let currentConnections = [];
+        
+        function api(endpoint, options = {}) {
+            const headers = { 'Content-Type': 'application/json' };
+            return fetch('/api' + endpoint, { ...options, headers })
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.success) {
+                        throw new Error(data.error || 'API error');
+                    }
+                    return data.data;
+                });
+        }
+        
+        function showToast(message, type = 'info') {
+            console.log(`[${type}] ${message}`);
+        }
+        
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(tab.dataset.tab).classList.add('active');
+            });
+        });
+        
+        async function loadDevices() {
+            const list = document.getElementById('devices-list');
+            list.innerHTML = '<div class="loading">Loading devices...</div>';
+            try {
+                currentDevices = await api('/devices');
+                if (currentDevices.length === 0) {
+                    list.innerHTML = '<div class="empty-state">No devices found</div>';
+                    return;
+                }
+                list.innerHTML = currentDevices.map(d => `
+                    <div class="device-card">
+                        <div class="device-info">
+                            <div class="device-name">${d.device}</div>
+                            <div class="device-details">
+                                Type: ${d.type} | State: ${d.state}
+                                ${d.connection ? `| Connection: ${d.connection}` : ''}
+                            </div>
+                        </div>
+                        <div class="actions">
+                            ${d.state === 'connected' 
+                                ? `<button onclick="disconnectDevice('${d.device}')">Disconnect</button>`
+                                : `<button class="success" onclick="connectDevice('${d.device}')">Connect</button>`
+                            }
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                list.innerHTML = `<div class="empty-state">Error: ${e.message}</div>`;
+            }
+        }
+        
+        async function scanWiFi() {
+            const list = document.getElementById('wifi-list');
+            list.innerHTML = '<div class="loading scanning">Scanning for networks...</div>';
+            try {
+                const networks = await api('/wifi/networks');
+                if (networks.length === 0) {
+                    list.innerHTML = '<div class="empty-state">No networks found</div>';
+                    return;
+                }
+                list.innerHTML = networks.map(n => `
+                    <div class="network-row">
+                        <div>
+                            <span class="network-ssid">${n.ssid}</span>
+                            ${n.security !== '--' ? `<span class="security-badge">${n.security}</span>` : ''}
+                        </div>
+                        <div class="network-meta">
+                            <span>CH ${n.chan}</span>
+                            <span>${n.rate}</span>
+                            <span>${n.signal}%</span>
+                            <div class="wifi-signal signal-${Math.ceil(n.signal / 25)}">
+                                <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                            </div>
+                            <button onclick="showWifiConnect('${n.ssid}', '${n.security}')">Connect</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                list.innerHTML = `<div class="empty-state">Error: ${e.message}</div>`;
+            }
+        }
+        
+        async function loadConnections() {
+            const list = document.getElementById('connections-list');
+            list.innerHTML = '<div class="loading">Loading connections...</div>';
+            try {
+                currentConnections = await api('/connections');
+                if (currentConnections.length === 0) {
+                    list.innerHTML = '<div class="empty-state">No saved connections</div>';
+                    return;
+                }
+                list.innerHTML = currentConnections.map(c => `
+                    <div class="connection-card">
+                        <div class="connection-info">
+                            <div class="connection-name">${c.name}</div>
+                            <div class="connection-details">
+                                Type: ${c.type} | Device: ${c.device || 'none'} | State: ${c.state}
+                            </div>
+                        </div>
+                        <div class="actions">
+                            ${c.state !== 'activated' 
+                                ? `<button class="success" onclick="upConnection('${c.name}')">Activate</button>`
+                                : `<button onclick="downConnection('${c.name}')">Deactivate</button>`
+                            }
+                            <button class="danger" onclick="deleteConnection('${c.name}')">Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                list.innerHTML = `<div class="empty-state">Error: ${e.message}</div>`;
+            }
+        }
+        
+        async function toggleWiFi(enabled) {
+            try {
+                await api('/wifi/toggle', {
+                    method: 'POST',
+                    body: JSON.stringify({ enabled })
+                });
+                showToast(`WiFi ${enabled ? 'enabled' : 'disabled'}`);
+            } catch (e) {
+                showToast(e.message, 'error');
+                document.getElementById('wifi-toggle').checked = !enabled;
+            }
+        }
+        
+        async function connectDevice(device) {
+            try {
+                await api(`/devices/${device}/disconnect`, { method: 'POST' });
+                showToast('Disconnected');
+                loadDevices();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+        
+        async function disconnectDevice(device) {
+            try {
+                await api(`/devices/${device}/disconnect`, { method: 'POST' });
+                showToast('Disconnected');
+                loadDevices();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+        
+        function showWifiConnect(ssid, security) {
+            document.getElementById('wifi-ssid').value = ssid;
+            document.getElementById('wifi-connect-modal').classList.add('active');
+        }
+        
+        function closeWifiModal() {
+            document.getElementById('wifi-connect-modal').classList.remove('active');
+            document.getElementById('wifi-connect-form').reset();
+        }
+        
+        document.getElementById('wifi-connect-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const form = new FormData(e.target);
+            try {
+                await api('/wifi/connect', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        ssid: form.get('ssid'),
+                        password: form.get('password')
+                    })
+                });
+                showToast('Connected successfully');
+                closeWifiModal();
+                loadConnections();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        };
+        
+        function showConnectionModal(type) {
+            document.getElementById('conn-type').value = type;
+            document.getElementById('modal-title').textContent = 
+                type === 'wifi' ? 'New Wi-Fi Connection' : 'New Ethernet Connection';
+            document.getElementById('wifi-fields').style.display = type === 'wifi' ? 'block' : 'none';
+            document.getElementById('connection-modal').classList.add('active');
+        }
+        
+        function closeModal() {
+            document.getElementById('connection-modal').classList.remove('active');
+            document.getElementById('connection-form').reset();
+        }
+        
+        document.getElementById('connection-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const form = new FormData(e.target);
+            const data = {
+                name: form.get('name'),
+                type: form.get('type'),
+                ip_address: form.get('ip_address'),
+                gateway: form.get('gateway'),
+                dns: form.get('dns'),
+                auto_connect: form.get('auto_connect') === 'on'
+            };
+            if (data.type === 'wifi') {
+                data.ssid = form.get('ssid');
+                data.password = form.get('password');
+            }
+            try {
+                await api('/connections', {
+                    method: 'POST',
+                    body: JSON.stringify(data)
+                });
+                showToast('Connection created');
+                closeModal();
+                loadConnections();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        };
+        
+        async function upConnection(name) {
+            try {
+                await api(`/connections/${name}/up`, { method: 'POST' });
+                showToast('Connection activated');
+                loadConnections();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+        
+        async function downConnection(name) {
+            try {
+                await api(`/connections/${name}/down`, { method: 'POST' });
+                showToast('Connection deactivated');
+                loadConnections();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+        
+        async function deleteConnection(name) {
+            if (!confirm(`Delete connection "${name}"?`)) return;
+            try {
+                await api(`/connections/${name}`, { method: 'DELETE' });
+                showToast('Connection deleted');
+                loadConnections();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+        
+        async function init() {
+            try {
+                const wifiStatus = await api('/wifi/status');
+                document.getElementById('wifi-toggle').checked = wifiStatus.enabled;
+            } catch (e) {
+                console.error('Failed to get WiFi status:', e);
+            }
+            loadDevices();
+        }
+        
+        init();
+    </script>
+</body>
+</html>

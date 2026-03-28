@@ -1,0 +1,20 @@
+[Unit]
+Description=Web Network Manager
+After=network.target NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/miniwebcfg
+ExecStart=/opt/miniwebcfg/miniwebcfg
+Environment="PORT=8080"
+Environment="BIND_ADDR=0.0.0.0"
+Environment="HTTP_USER=admin"
+Environment="HTTP_PASS=admin"
+Environment="ENABLE_AUTH=true"
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

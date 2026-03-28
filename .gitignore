@@ -1,0 +1,13 @@
+# Binaries
+miniwebcfg
+miniwebcfg-*
+
+# Go
+*.test
+coverage.txt
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
