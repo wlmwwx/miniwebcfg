@@ -497,26 +497,41 @@ type Route struct {
 }
 
 func ListRoutes() ([]Route, error) {
-	output, err := execNmcli("-t", "-f", "IPv4.ROUTE-DESTINATION,IPv4.GATEWAY,IPv4.ROUTE-METRIC,DEVICE", "connection", "show")
+	cmd := exec.Command("ip", "route", "show")
+	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
 	}
 
 	var routes []Route
-	lines := strings.Split(strings.TrimSpace(output), "\n")
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
 
 	for _, line := range lines {
 		if line == "" {
 			continue
 		}
-		fields := strings.Split(line, ":")
-		if len(fields) >= 2 && fields[0] != "" {
-			routes = append(routes, Route{
+		fields := strings.Fields(line)
+		if len(fields) >= 2 {
+			route := Route{
 				Destination: fields[0],
-				Gateway:     fields[1],
-				Metric:      fields[2],
-				Interface:   fields[3],
-			})
+				Gateway:     "unknown",
+				Interface:   "unknown",
+			}
+			for i, f := range fields {
+				if f == "via" && i+1 < len(fields) {
+					route.Gateway = fields[i+1]
+				}
+				if f == "dev" && i+1 < len(fields) {
+					route.Interface = fields[i+1]
+				}
+				if f == "metric" && i+1 < len(fields) {
+					route.Metric = fields[i+1]
+				}
+			}
+			if route.Destination == "default" {
+				route.Destination = "0.0.0.0/0"
+			}
+			routes = append(routes, route)
 		}
 	}
 
