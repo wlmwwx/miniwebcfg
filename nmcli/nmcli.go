@@ -587,6 +587,15 @@ func AddRoute(connectionName, destination, gateway, metric string) error {
 }
 
 func DeleteRoute(connectionName, destination string) error {
-	_, err := execNmcli("connection", "modify", connectionName, "-ipv4.routes", destination)
-	return err
+	var args []string
+	if destination == "0.0.0.0/0" || destination == "default" {
+		args = []string{"route", "del", "default"}
+	} else {
+		args = []string{"route", "del", destination}
+	}
+	if connectionName != "" && connectionName != "unknown" {
+		args = append(args, "dev", connectionName)
+	}
+	cmd := exec.Command("ip", args...)
+	return cmd.Run()
 }

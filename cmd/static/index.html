@@ -353,10 +353,7 @@
         <div id="routes" class="panel">
             <div class="toolbar">
                 <h2>Routing Table</h2>
-                <div style="display: flex; gap: 10px;">
-                    <button onclick="showRouteModal()">+ Add Route</button>
-                    <button onclick="loadRoutes()">↻ Refresh</button>
-                </div>
+                <button onclick="loadRoutes()">↻ Refresh</button>
             </div>
             <div id="routes-list"></div>
         </div>
@@ -837,7 +834,7 @@
             list.innerHTML = '<div class="loading">Loading routes...</div>';
             try {
                 const routes = await api('/routes');
-                if (routes.length === 0) {
+                if (!routes || routes.length === 0) {
                     list.innerHTML = '<div class="empty-state">No routes configured</div>';
                     return;
                 }

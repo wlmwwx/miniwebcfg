@@ -847,6 +847,9 @@
                                 ${r.interface ? ' | Interface: ' + r.interface : ''}
                             </div>
                         </div>
+                        <div class="actions">
+                            <button class="danger" onclick="deleteRoute('${r.interface}', '${r.destination}')">Delete</button>
+                        </div>
                     </div>
                 `).join('');
             } catch (e) {
