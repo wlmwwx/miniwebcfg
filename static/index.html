@@ -419,13 +419,30 @@
                     list.innerHTML = '<div class="empty-state">No devices found</div>';
                     return;
                 }
-                list.innerHTML = currentDevices.map(d => `
+                const deviceStatuses = {};
+                await Promise.all(currentDevices.filter(d => d.state === 'connected').map(async d => {
+                    try {
+                        deviceStatuses[d.device] = await api(`/devices/${d.device}/status`);
+                    } catch (e) {
+                        deviceStatuses[d.device] = {};
+                    }
+                }));
+                
+                list.innerHTML = currentDevices.map(d => {
+                    const status = deviceStatuses[d.device] || {};
+                    const ipv4 = status['IP4.ADDRESS'] || status['ipv4.address'] || status['IP4.ADDRESS[1]'] || '';
+                    const gw = status['IP4.GATEWAY'] || status['ipv4.gateway'] || '';
+                    const dns = status['IP4.DNS'] || status['ipv4.dns'] || '';
+                    const ipInfo = ipv4 ? ` | IP: ${ipv4}${gw ? ' GW: ' + gw : ''}${dns ? ' DNS: ' + dns : ''}` : '';
+                    
+                    return `
                     <div class="device-card">
                         <div class="device-info">
                             <div class="device-name">${d.device}</div>
                             <div class="device-details">
                                 Type: ${d.type} | State: ${d.state}
-                                ${d.connection ? `| Connection: ${d.connection}` : ''}
+                                ${d.connection ? ` | Connection: ${d.connection}` : ''}
+                                ${ipInfo}
                             </div>
                         </div>
                         <div class="actions">
@@ -435,7 +452,7 @@
                             }
                         </div>
                     </div>
-                `).join('');
+                `}).join('');
             } catch (e) {
                 list.innerHTML = `<div class="empty-state">Error: ${e.message}</div>`;
             }

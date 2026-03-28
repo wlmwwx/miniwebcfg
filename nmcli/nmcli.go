@@ -420,7 +420,7 @@ func DownConnection(connectionName string) error {
 }
 
 func GetDeviceStatus(deviceName string) (map[string]string, error) {
-	output, err := execNmcli("-t", "-f", "all", "device", "show", deviceName)
+	output, err := execNmcli("-t", "device", "show", deviceName)
 	if err != nil {
 		return nil, err
 	}
