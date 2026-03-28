@@ -271,6 +271,37 @@
         .scanning {
             animation: pulse 1.5s infinite;
         }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            background: var(--highlight);
+            border: 1px solid var(--border);
+            color: var(--fg-color);
+            font-family: inherit;
+            border-radius: 4px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+        
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .toast-success {
+            background: var(--success);
+            color: var(--bg-color);
+        }
+        
+        .toast-error {
+            background: #f44336;
+            color: white;
+        }
     </style>
 </head>
 <body>
@@ -478,6 +509,15 @@
         
         function showToast(message, type = 'info') {
             console.log(`[${type}] ${message}`);
+            const toast = document.createElement('div');
+            toast.className = 'toast toast-' + type;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.classList.add('show'), 10);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
         }
         
         document.querySelectorAll('.tab').forEach(tab => {
