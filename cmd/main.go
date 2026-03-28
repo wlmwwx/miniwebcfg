@@ -4,14 +4,18 @@ import (
 	"fmt"
 	"log"
 	"net"
-	"net/http"
 	"os"
 
 	"github.com/gin-gonic/gin"
 	"miniwebcfg/config"
 	"miniwebcfg/handlers"
 	"miniwebcfg/middleware"
+
+	"embed"
 )
+
+//go:embed static
+var staticFS embed.FS
 
 func getOutboundIP() string {
 	conn, err := net.Dial("udp", "8.8.8.8:80")
@@ -32,7 +36,7 @@ func getenv(key, defaultValue string) string {
 
 func main() {
 	configPath := getenv("CONFIG_PATH", "/etc/miniwebcfg/config.json")
-	staticPath := getenv("STATIC_PATH", "./static")
+	staticPath := getenv("STATIC_PATH", "")
 
 	cfg, err := config.Load(configPath)
 	if err != nil {
@@ -78,57 +82,30 @@ func main() {
 		api.PUT("/settings", handlers.UpdateSettings)
 	}
 
-	if _, err := os.Stat(staticPath); err == nil {
-		r.GET("/", func(c *gin.Context) {
-			c.File(staticPath + "/index.html")
-		})
-		r.Static("/static", staticPath)
+	if staticPath != "" {
+		if _, err := os.Stat(staticPath); err == nil {
+			r.GET("/", func(c *gin.Context) {
+				c.File(staticPath + "/index.html")
+			})
+			r.Static("/static", staticPath)
+		} else {
+			r.GET("/", func(c *gin.Context) {
+				data, err := staticFS.ReadFile("static/index.html")
+				if err != nil {
+					c.String(500, "Internal error")
+					return
+				}
+				c.Data(200, "text/html; charset=utf-8", data)
+			})
+		}
 	} else {
 		r.GET("/", func(c *gin.Context) {
-			html := `<!DOCTYPE html>
-<html>
-<head>
-    <title>Network Manager</title>
-    <style>
-        body { font-family: monospace; padding: 20px; }
-        .section { margin: 20px 0; }
-        pre { background: #f0f0f0; padding: 10px; }
-    </style>
-</head>
-<body>
-    <h1>Network Configuration</h1>
-    <div class="section">
-        <h2>Devices</h2>
-        <button onclick="loadDevices()">Refresh</button>
-        <pre id="devices"></pre>
-    </div>
-    <div class="section">
-        <h2>WiFi Networks</h2>
-        <button onclick="loadWiFi()">Scan</button>
-        <pre id="wifi"></pre>
-    </div>
-    <div class="section">
-        <h2>Connections</h2>
-        <button onclick="loadConnections()">Refresh</button>
-        <pre id="connections"></pre>
-    </div>
-    <script>
-        async function loadDevices() {
-            const res = await fetch('/api/devices');
-            document.getElementById('devices').textContent = JSON.stringify(await res.json(), null, 2);
-        }
-        async function loadWiFi() {
-            const res = await fetch('/api/wifi/networks');
-            document.getElementById('wifi').textContent = JSON.stringify(await res.json(), null, 2);
-        }
-        async function loadConnections() {
-            const res = await fetch('/api/connections');
-            document.getElementById('connections').textContent = JSON.stringify(await res.json(), null, 2);
-        }
-    </script>
-</body>
-</html>`
-			c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(html))
+			data, err := staticFS.ReadFile("static/index.html")
+			if err != nil {
+				c.String(500, "Internal error")
+				return
+			}
+			c.Data(200, "text/html; charset=utf-8", data)
 		})
 	}
 
