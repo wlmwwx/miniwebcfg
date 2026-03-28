@@ -6,9 +6,9 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"github.com/gin-gonic/gin"
+	"miniwebcfg/config"
 	"miniwebcfg/handlers"
 	"miniwebcfg/middleware"
 )
@@ -31,9 +31,21 @@ func getenv(key, defaultValue string) string {
 }
 
 func main() {
-	port := getenv("PORT", "8080")
+	configPath := getenv("CONFIG_PATH", "/etc/miniwebcfg/config.json")
 	staticPath := getenv("STATIC_PATH", "./static")
+
+	cfg, err := config.Load(configPath)
+	if err != nil {
+		log.Printf("Warning: Failed to load config: %v, using defaults", err)
+	}
+
+	cfg.HTTPUser = getenv("HTTP_USER", cfg.HTTPUser)
+	cfg.HTTPPass = getenv("HTTP_PASS", cfg.HTTPPass)
+	cfg.Port = getenv("PORT", cfg.Port)
+	cfg.BindAddr = getenv("BIND_ADDR", cfg.BindAddr)
+
 	enableAuth := getenv("ENABLE_AUTH", "true")
+	middleware.SetAuth(cfg.HTTPUser, cfg.HTTPPass)
 
 	r := gin.Default()
 
@@ -62,11 +74,13 @@ func main() {
 		api.GET("/routes", handlers.GetRoutes)
 		api.POST("/routes", handlers.AddRoute)
 		api.DELETE("/routes", handlers.DeleteRoute)
+		api.GET("/settings", handlers.GetSettings)
+		api.PUT("/settings", handlers.UpdateSettings)
 	}
 
 	if _, err := os.Stat(staticPath); err == nil {
 		r.GET("/", func(c *gin.Context) {
-			c.File(filepath.Join(staticPath, "index.html"))
+			c.File(staticPath + "/index.html")
 		})
 		r.Static("/static", staticPath)
 	} else {
@@ -118,14 +132,12 @@ func main() {
 		})
 	}
 
-	ip := getOutboundIP()
-	bindAddr := getenv("BIND_ADDR", "")
-
+	bindAddr := cfg.BindAddr
 	if bindAddr == "" {
-		bindAddr = ip
+		bindAddr = getOutboundIP()
 	}
 
-	addr := fmt.Sprintf("%s:%s", bindAddr, port)
+	addr := fmt.Sprintf("%s:%s", bindAddr, cfg.Port)
 	fmt.Printf("Starting server on http://%s\n", addr)
 	fmt.Printf("UI available at http://%s\n", addr)
 
