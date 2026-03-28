@@ -487,3 +487,91 @@ func ConnectionsJSON() (string, error) {
 	data, err := json.Marshal(connections)
 	return string(data), err
 }
+
+type Route struct {
+	Destination string `json:"destination"`
+	Gateway     string `json:"gateway"`
+	Genmask     string `json:"genmask"`
+	Metric      string `json:"metric,omitempty"`
+	Interface   string `json:"interface,omitempty"`
+}
+
+func ListRoutes() ([]Route, error) {
+	output, err := execNmcli("-t", "-f", "IPv4.ROUTE-DESTINATION,IPv4.GATEWAY,IPv4.ROUTE-METRIC,DEVICE", "connection", "show")
+	if err != nil {
+		return nil, err
+	}
+
+	var routes []Route
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+		fields := strings.Split(line, ":")
+		if len(fields) >= 2 && fields[0] != "" {
+			routes = append(routes, Route{
+				Destination: fields[0],
+				Gateway:     fields[1],
+				Metric:      fields[2],
+				Interface:   fields[3],
+			})
+		}
+	}
+
+	return routes, nil
+}
+
+func GetDeviceRoutes(deviceName string) ([]Route, error) {
+	output, err := execNmcli("-t", "-f", "IPv4.ROUTE-DESTINATION,IPv4.GATEWAY,IPv4.ROUTE-METRIC", "device", "show", deviceName)
+	if err != nil {
+		return nil, err
+	}
+
+	var routes []Route
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+
+	for _, line := range lines {
+		if line == "" {
+			continue
+		}
+		fields := strings.Split(line, ":")
+		if len(fields) >= 2 && fields[0] != "" {
+			routes = append(routes, Route{
+				Destination: fields[0],
+				Gateway:     fields[1],
+				Metric:      fields[2],
+				Interface:   deviceName,
+			})
+		}
+	}
+
+	return routes, nil
+}
+
+func AddRoute(connectionName, destination, gateway, metric string) error {
+	args := []string{"connection", "modify", connectionName}
+	if destination != "" {
+		args = append(args, "ipv4.routes", destination)
+		if gateway != "" {
+			args = append(args, gateway)
+		}
+	}
+	_, err := execNmcli(args...)
+	if err != nil {
+		return err
+	}
+
+	if metric != "" {
+		_, err = execNmcli("connection", "modify", connectionName, "ipv4.route-metric", metric)
+		return err
+	}
+
+	return nil
+}
+
+func DeleteRoute(connectionName, destination string) error {
+	_, err := execNmcli("connection", "modify", connectionName, "-ipv4.routes", destination)
+	return err
+}

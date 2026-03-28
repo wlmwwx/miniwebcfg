@@ -59,6 +59,9 @@ func main() {
 		api.POST("/connections/:name/down", handlers.DownConnection)
 		api.POST("/devices/:interface/disconnect", handlers.DisconnectDevice)
 		api.GET("/devices/:interface/status", handlers.GetDeviceStatus)
+		api.GET("/routes", handlers.GetRoutes)
+		api.POST("/routes", handlers.AddRoute)
+		api.DELETE("/routes", handlers.DeleteRoute)
 	}
 
 	if _, err := os.Stat(staticPath); err == nil {

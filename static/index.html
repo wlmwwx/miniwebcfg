@@ -281,6 +281,7 @@
             <button class="tab active" data-tab="devices">Devices</button>
             <button class="tab" data-tab="wifi">Wi-Fi</button>
             <button class="tab" data-tab="connections">Connections</button>
+            <button class="tab" data-tab="routes">Routes</button>
         </div>
         
         <div id="devices" class="panel active">
@@ -315,6 +316,17 @@
                 </div>
             </div>
             <div id="connections-list"></div>
+        </div>
+        
+        <div id="routes" class="panel">
+            <div class="toolbar">
+                <h2>Routing Table</h2>
+                <div style="display: flex; gap: 10px;">
+                    <button onclick="showRouteModal()">+ Add Route</button>
+                    <button onclick="loadRoutes()">↻ Refresh</button>
+                </div>
+            </div>
+            <div id="routes-list"></div>
         </div>
     </div>
     
@@ -376,6 +388,36 @@
                 <div class="actions" style="justify-content: flex-end;">
                     <button type="button" onclick="closeWifiModal()">Cancel</button>
                     <button type="submit" class="success">Connect</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div id="route-modal" class="modal">
+        <div class="modal-content">
+            <h2>Add Route</h2>
+            <form id="route-form">
+                <div class="form-group">
+                    <label>Connection</label>
+                    <select name="connection" id="route-connection" required>
+                        <option value="">Select connection...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Destination (e.g., 192.168.100.0/24)</label>
+                    <input type="text" name="destination" placeholder="0.0.0.0/0">
+                </div>
+                <div class="form-group">
+                    <label>Gateway (optional)</label>
+                    <input type="text" name="gateway" placeholder="192.168.1.1">
+                </div>
+                <div class="form-group">
+                    <label>Metric (optional)</label>
+                    <input type="text" name="metric" placeholder="100">
+                </div>
+                <div class="actions" style="justify-content: flex-end;">
+                    <button type="button" onclick="closeRouteModal()">Cancel</button>
+                    <button type="submit" class="success">Add</button>
                 </div>
             </form>
         </div>
@@ -717,6 +759,92 @@
                 await api(`/connections/${name}`, { method: 'DELETE' });
                 showToast('Connection deleted');
                 loadConnections();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+        
+        async function loadRoutes() {
+            const list = document.getElementById('routes-list');
+            list.innerHTML = '<div class="loading">Loading routes...</div>';
+            try {
+                const routes = await api('/routes');
+                if (routes.length === 0) {
+                    list.innerHTML = '<div class="empty-state">No routes configured</div>';
+                    return;
+                }
+                list.innerHTML = routes.map(r => `
+                    <div class="connection-card">
+                        <div class="connection-info">
+                            <div class="connection-name">${r.destination || 'default'}</div>
+                            <div class="connection-details">
+                                Gateway: ${r.gateway || 'none'} | Metric: ${r.metric || 'auto'}
+                                ${r.interface ? ' | Interface: ' + r.interface : ''}
+                            </div>
+                        </div>
+                        <div class="actions">
+                            <button class="danger" onclick="deleteRoute('${r.interface}', '${r.destination}')">Delete</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                list.innerHTML = `<div class="empty-state">Error: ${e.message}</div>`;
+            }
+        }
+        
+        async function showRouteModal() {
+            const select = document.getElementById('route-connection');
+            select.innerHTML = '<option value="">Select connection...</option>';
+            try {
+                const conns = await api('/connections');
+                conns.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c.name;
+                    opt.textContent = c.name + ' (' + c.type + ')';
+                    select.appendChild(opt);
+                });
+            } catch (e) {
+                console.error('Failed to load connections:', e);
+            }
+            document.getElementById('route-modal').classList.add('active');
+        }
+        
+        function closeRouteModal() {
+            document.getElementById('route-modal').classList.remove('active');
+            document.getElementById('route-form').reset();
+        }
+        
+        document.getElementById('route-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const form = new FormData(e.target);
+            const data = {
+                connection: form.get('connection'),
+                destination: form.get('destination'),
+                gateway: form.get('gateway'),
+                metric: form.get('metric')
+            };
+            try {
+                await api('/routes', {
+                    method: 'POST',
+                    body: JSON.stringify(data)
+                });
+                showToast('Route added');
+                closeRouteModal();
+                loadRoutes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        };
+        
+        async function deleteRoute(connection, destination) {
+            if (!confirm(`Delete route to ${destination || 'default'}?`)) return;
+            try {
+                await api('/routes', {
+                    method: 'DELETE',
+                    body: JSON.stringify({ connection, destination })
+                });
+                showToast('Route deleted');
+                loadRoutes();
             } catch (e) {
                 showToast(e.message, 'error');
             }

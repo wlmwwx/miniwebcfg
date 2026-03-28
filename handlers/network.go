@@ -261,3 +261,63 @@ func SetWiFiStatus(c *gin.Context) {
 func HealthCheck(c *gin.Context) {
 	respondSuccess(c, gin.H{"status": "ok"})
 }
+
+func GetRoutes(c *gin.Context) {
+	iface := c.Query("interface")
+	var routes interface{}
+	var err error
+
+	if iface != "" {
+		routes, err = nmcli.GetDeviceRoutes(iface)
+	} else {
+		routes, err = nmcli.ListRoutes()
+	}
+
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	respondSuccess(c, routes)
+}
+
+type AddRouteRequest struct {
+	Connection  string `json:"connection" binding:"required"`
+	Destination string `json:"destination"`
+	Gateway     string `json:"gateway"`
+	Metric      string `json:"metric"`
+}
+
+func AddRoute(c *gin.Context) {
+	var req AddRouteRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	err := nmcli.AddRoute(req.Connection, req.Destination, req.Gateway, req.Metric)
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	respondSuccess(c, gin.H{"message": "Route added"})
+}
+
+type DeleteRouteRequest struct {
+	Connection  string `json:"connection" binding:"required"`
+	Destination string `json:"destination" binding:"required"`
+}
+
+func DeleteRoute(c *gin.Context) {
+	var req DeleteRouteRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	err := nmcli.DeleteRoute(req.Connection, req.Destination)
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	respondSuccess(c, gin.H{"message": "Route deleted"})
+}
