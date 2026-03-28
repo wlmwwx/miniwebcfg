@@ -133,6 +133,53 @@ func CreateConnection(c *gin.Context) {
 	respondSuccess(c, gin.H{"message": "Connection created: " + req.Name})
 }
 
+func ModifyConnection(c *gin.Context) {
+	name := c.Param("name")
+	var req CreateConnectionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		respondError(c, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	var err error
+	details, err := nmcli.GetConnectionDetails(name)
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	connType := details["connection.type"]
+	if connType == "802-11-wireless" || req.Type == "wifi" {
+		wifiDetails := nmcli.WiFiConnectionDetails{
+			IPAddress:   req.IPAddress,
+			Gateway:     req.Gateway,
+			DNS:         req.DNS,
+			AutoConnect: req.AutoConnect,
+		}
+		if req.Password != "" {
+			wifiDetails.Password = req.Password
+		}
+		err = nmcli.ModifyWiFiConnection(name, wifiDetails)
+	} else if connType == "802-3-ethernet" || req.Type == "ethernet" {
+		ethDetails := nmcli.EthernetConnectionDetails{
+			IPAddress:   req.IPAddress,
+			Gateway:     req.Gateway,
+			DNS:         req.DNS,
+			AutoConnect: req.AutoConnect,
+		}
+		err = nmcli.ModifyEthernetConnection(name, ethDetails)
+	} else {
+		respondError(c, http.StatusBadRequest, "Unknown connection type")
+		return
+	}
+
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	respondSuccess(c, gin.H{"message": "Connection modified: " + name})
+}
+
 func DeleteConnection(c *gin.Context) {
 	name := c.Param("name")
 	err := nmcli.DeleteConnection(name)

@@ -53,6 +53,7 @@ func main() {
 		api.GET("/connections", handlers.GetConnections)
 		api.GET("/connections/:name", handlers.GetConnectionDetails)
 		api.POST("/connections", handlers.CreateConnection)
+		api.PUT("/connections/:name", handlers.ModifyConnection)
 		api.DELETE("/connections/:name", handlers.DeleteConnection)
 		api.POST("/connections/:name/up", handlers.UpConnection)
 		api.POST("/connections/:name/down", handlers.DownConnection)

@@ -336,6 +336,79 @@ func CreateEthernetConnection(name string, details EthernetConnectionDetails) er
 	return err
 }
 
+func ModifyWiFiConnection(name string, details WiFiConnectionDetails) error {
+	if details.Password != "" {
+		_, err := execNmcli("connection", "modify", name, "wifi-sec.psk", details.Password)
+		if err != nil {
+			return err
+		}
+	}
+
+	if details.IPAddress != "" {
+		_, err := execNmcli("connection", "modify", name, "ipv4.method", "manual", "ipv4.addresses", details.IPAddress)
+		if err != nil {
+			return err
+		}
+		if details.Gateway != "" {
+			_, err = execNmcli("connection", "modify", name, "ipv4.gateway", details.Gateway)
+			if err != nil {
+				return err
+			}
+		}
+		if details.DNS != "" {
+			_, err = execNmcli("connection", "modify", name, "ipv4.dns", details.DNS)
+			if err != nil {
+				return err
+			}
+		}
+	} else {
+		_, err := execNmcli("connection", "modify", name, "ipv4.method", "auto")
+		if err != nil {
+			return err
+		}
+	}
+
+	autoconnect := "no"
+	if details.AutoConnect {
+		autoconnect = "yes"
+	}
+	_, err := execNmcli("connection", "modify", name, "connection.autoconnect", autoconnect)
+	return err
+}
+
+func ModifyEthernetConnection(name string, details EthernetConnectionDetails) error {
+	if details.IPAddress != "" {
+		_, err := execNmcli("connection", "modify", name, "ipv4.method", "manual", "ipv4.addresses", details.IPAddress)
+		if err != nil {
+			return err
+		}
+		if details.Gateway != "" {
+			_, err = execNmcli("connection", "modify", name, "ipv4.gateway", details.Gateway)
+			if err != nil {
+				return err
+			}
+		}
+		if details.DNS != "" {
+			_, err = execNmcli("connection", "modify", name, "ipv4.dns", details.DNS)
+			if err != nil {
+				return err
+			}
+		}
+	} else {
+		_, err := execNmcli("connection", "modify", name, "ipv4.method", "auto")
+		if err != nil {
+			return err
+		}
+	}
+
+	autoconnect := "no"
+	if details.AutoConnect {
+		autoconnect = "yes"
+	}
+	_, err := execNmcli("connection", "modify", name, "connection.autoconnect", autoconnect)
+	return err
+}
+
 func UpConnection(connectionName string) error {
 	_, err := execNmcli("connection", "up", "id", connectionName)
 	return err

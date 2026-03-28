@@ -332,8 +332,8 @@
                         <input type="text" name="ssid" id="ssid-input">
                     </div>
                     <div class="form-group">
-                        <label>Password</label>
-                        <input type="password" name="password">
+                        <label>Password <span id="password-hint">(leave empty to keep current)</span></label>
+                        <input type="password" name="password" placeholder="Enter new password">
                     </div>
                 </div>
                 <div class="form-group">
@@ -494,6 +494,7 @@
                                 ? `<button class="success" onclick="upConnection('${c.name}')">Activate</button>`
                                 : `<button onclick="downConnection('${c.name}')">Deactivate</button>`
                             }
+                            <button onclick="editConnection('${c.name}')">Edit</button>
                             <button class="danger" onclick="deleteConnection('${c.name}')">Delete</button>
                         </div>
                     </div>
@@ -570,19 +571,24 @@
             document.getElementById('modal-title').textContent = 
                 type === 'wifi' ? 'New Wi-Fi Connection' : 'New Ethernet Connection';
             document.getElementById('wifi-fields').style.display = type === 'wifi' ? 'block' : 'none';
+            document.getElementById('password-hint').style.display = 'none';
             document.getElementById('connection-modal').classList.add('active');
         }
         
         function closeModal() {
             document.getElementById('connection-modal').classList.remove('active');
             document.getElementById('connection-form').reset();
+            document.getElementById('connection-form').name.readOnly = false;
+            document.getElementById('modal-title').textContent = 'New Connection';
         }
         
         document.getElementById('connection-form').onsubmit = async (e) => {
             e.preventDefault();
             const form = new FormData(e.target);
+            const name = form.get('name');
+            const isEdit = form.name.readOnly;
             const data = {
-                name: form.get('name'),
+                name: name,
                 type: form.get('type'),
                 ip_address: form.get('ip_address'),
                 gateway: form.get('gateway'),
@@ -594,11 +600,19 @@
                 data.password = form.get('password');
             }
             try {
-                await api('/connections', {
-                    method: 'POST',
-                    body: JSON.stringify(data)
-                });
-                showToast('Connection created');
+                if (isEdit) {
+                    await api(`/connections/${name}`, {
+                        method: 'PUT',
+                        body: JSON.stringify(data)
+                    });
+                    showToast('Connection updated');
+                } else {
+                    await api('/connections', {
+                        method: 'POST',
+                        body: JSON.stringify(data)
+                    });
+                    showToast('Connection created');
+                }
                 closeModal();
                 loadConnections();
             } catch (err) {
@@ -621,6 +635,38 @@
                 await api(`/connections/${name}/down`, { method: 'POST' });
                 showToast('Connection deactivated');
                 loadConnections();
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+        
+        async function editConnection(name) {
+            try {
+                const details = await api(`/connections/${name}`);
+                const form = document.getElementById('connection-form');
+                form.name.value = name;
+                form.name.readOnly = true;
+                document.getElementById('conn-type').value = details['connection.type'] === '802-11-wireless' ? 'wifi' : 'ethernet';
+                document.getElementById('modal-title').textContent = 'Edit Connection: ' + name;
+                document.getElementById('wifi-fields').style.display = details['connection.type'] === '802-11-wireless' ? 'block' : 'none';
+                document.getElementById('password-hint').style.display = details['connection.type'] === '802-11-wireless' ? 'inline' : 'none';
+                
+                const ipv4Method = details['ipv4.method'] || 'auto';
+                if (ipv4Method === 'manual') {
+                    const addr = details['ipv4.addresses'] || '';
+                    form.ip_address.value = addr.split(',')[0] || '';
+                    form.gateway.value = details['ipv4.gateway'] || '';
+                    form.dns.value = details['ipv4.dns'] || '';
+                } else {
+                    form.ip_address.value = '';
+                    form.gateway.value = '';
+                    form.dns.value = '';
+                }
+                
+                form.auto_connect.checked = details['connection.autoconnect'] === 'yes';
+                form.password.value = '';
+                
+                document.getElementById('connection-modal').classList.add('active');
             } catch (e) {
                 showToast(e.message, 'error');
             }
