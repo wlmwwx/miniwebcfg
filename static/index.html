@@ -420,7 +420,7 @@
                     return;
                 }
                 const deviceStatuses = {};
-                await Promise.all(currentDevices.filter(d => d.state === 'connected').map(async d => {
+                await Promise.all(currentDevices.map(async d => {
                     try {
                         deviceStatuses[d.device] = await api(`/devices/${d.device}/status`);
                     } catch (e) {
@@ -428,11 +428,18 @@
                     }
                 }));
                 
+                const isConnected = (d, status) => {
+                    if (d.state === 'connected') return true;
+                    const ipv4 = status['IP4.ADDRESS'] || status['IP4.ADDRESS[1]'] || status['IP4.ADDRESS[2]'] || '';
+                    return ipv4 !== '';
+                };
+                
                 list.innerHTML = currentDevices.map(d => {
                     const status = deviceStatuses[d.device] || {};
-                    const ipv4 = status['IP4.ADDRESS'] || status['ipv4.address'] || status['IP4.ADDRESS[1]'] || '';
-                    const gw = status['IP4.GATEWAY'] || status['ipv4.gateway'] || '';
-                    const dns = status['IP4.DNS'] || status['ipv4.dns'] || '';
+                    const ipv4 = status['IP4.ADDRESS'] || status['IP4.ADDRESS[1]'] || status['IP4.ADDRESS[2]'] || '';
+                    const gw = status['IP4.GATEWAY'] || '';
+                    const dns = status['IP4.DNS'] || '';
+                    const connected = isConnected(d, status);
                     const ipInfo = ipv4 ? ` | IP: ${ipv4}${gw ? ' GW: ' + gw : ''}${dns ? ' DNS: ' + dns : ''}` : '';
                     
                     return `
@@ -446,7 +453,7 @@
                             </div>
                         </div>
                         <div class="actions">
-                            ${d.state === 'connected' 
+                            ${connected 
                                 ? `<button onclick="disconnectDevice('${d.device}')">Disconnect</button>`
                                 : `<button class="success" onclick="connectDevice('${d.device}')">Connect</button>`
                             }
