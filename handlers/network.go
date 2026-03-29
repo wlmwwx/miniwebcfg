@@ -262,6 +262,15 @@ func HealthCheck(c *gin.Context) {
 	respondSuccess(c, gin.H{"status": "ok"})
 }
 
+func GetInterfaces(c *gin.Context) {
+	ifaces, err := nmcli.GetInterfaces()
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	respondSuccess(c, ifaces)
+}
+
 func GetRoutes(c *gin.Context) {
 	iface := c.Query("interface")
 	var routes interface{}
@@ -281,8 +290,8 @@ func GetRoutes(c *gin.Context) {
 }
 
 type AddRouteRequest struct {
-	Connection  string `json:"connection" binding:"required"`
-	Destination string `json:"destination"`
+	Interface   string `json:"interface"`
+	Destination string `json:"destination" binding:"required"`
 	Gateway     string `json:"gateway"`
 	Metric      string `json:"metric"`
 }
@@ -294,7 +303,7 @@ func AddRoute(c *gin.Context) {
 		return
 	}
 
-	err := nmcli.AddRoute(req.Connection, req.Destination, req.Gateway, req.Metric)
+	err := nmcli.AddRoute(req.Interface, req.Destination, req.Gateway, req.Metric)
 	if err != nil {
 		respondError(c, http.StatusInternalServerError, err.Error())
 		return

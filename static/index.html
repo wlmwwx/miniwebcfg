@@ -353,6 +353,7 @@
         <div id="routes" class="panel">
             <div class="toolbar">
                 <h2>Routing Table</h2>
+                <button onclick="showRouteModal()">+ Add Route</button>
                 <button onclick="loadRoutes()">↻ Refresh</button>
             </div>
             <div id="routes-list"></div>
@@ -471,14 +472,14 @@
             <h2>Add Route</h2>
             <form id="route-form">
                 <div class="form-group">
-                    <label>Connection</label>
-                    <select name="connection" id="route-connection" required>
-                        <option value="">Select connection...</option>
+                    <label>Interface</label>
+                    <select name="interface" id="route-interface" required>
+                        <option value="">Select interface...</option>
                     </select>
                 </div>
                 <div class="form-group">
                     <label>Destination (e.g., 192.168.100.0/24)</label>
-                    <input type="text" name="destination" placeholder="0.0.0.0/0">
+                    <input type="text" name="destination" placeholder="0.0.0.0/0" required>
                 </div>
                 <div class="form-group">
                     <label>Gateway (optional)</label>
@@ -875,18 +876,21 @@
         }
         
         async function showRouteModal() {
-            const select = document.getElementById('route-connection');
-            select.innerHTML = '<option value="">Select connection...</option>';
+            const select = document.getElementById('route-interface');
+            select.innerHTML = '<option value="">Loading...</option>';
             try {
-                const conns = await api('/connections');
-                conns.forEach(c => {
+                const ifaces = await api('/interfaces');
+                select.innerHTML = '<option value="">Select interface...</option>';
+                ifaces.forEach(iface => {
                     const opt = document.createElement('option');
-                    opt.value = c.name;
-                    opt.textContent = c.name + ' (' + c.type + ')';
+                    opt.value = iface.name;
+                    const info = iface.ip ? `${iface.name} (${iface.ip})` : iface.name;
+                    opt.textContent = info;
                     select.appendChild(opt);
                 });
             } catch (e) {
-                console.error('Failed to load connections:', e);
+                console.error('Failed to load interfaces:', e);
+                select.innerHTML = '<option value="">Failed to load</option>';
             }
             document.getElementById('route-modal').classList.add('active');
         }
@@ -900,7 +904,7 @@
             e.preventDefault();
             const form = new FormData(e.target);
             const data = {
-                connection: form.get('connection'),
+                interface: form.get('interface'),
                 destination: form.get('destination'),
                 gateway: form.get('gateway'),
                 metric: form.get('metric')

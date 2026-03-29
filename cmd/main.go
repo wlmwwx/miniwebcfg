@@ -82,6 +82,7 @@ func main() {
 		api.PUT("/settings", handlers.UpdateSettings)
 		api.GET("/apn", handlers.GetAPN)
 		api.PUT("/apn", handlers.UpdateAPN)
+		api.GET("/interfaces", handlers.GetInterfaces)
 	}
 
 	if staticPath != "" {

@@ -11,6 +11,52 @@ import (
 	"strings"
 )
 
+type NetworkInterface struct {
+	Name  string `json:"name"`
+	IP    string `json:"ip,omitempty"`
+	MAC   string `json:"mac,omitempty"`
+	Flags string `json:"flags"`
+}
+
+func GetInterfaces() ([]NetworkInterface, error) {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get interfaces: %w", err)
+	}
+
+	var result []NetworkInterface
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+
+		netIface := NetworkInterface{
+			Name:  iface.Name,
+			Flags: iface.Flags.String(),
+		}
+
+		if len(iface.HardwareAddr) > 0 {
+			netIface.MAC = iface.HardwareAddr.String()
+		}
+
+		addrs, err := iface.Addrs()
+		if err == nil && len(addrs) > 0 {
+			for _, addr := range addrs {
+				if ip, _, err := net.ParseCIDR(addr.String()); err == nil {
+					if ip.To4() != nil {
+						netIface.IP = ip.String()
+						break
+					}
+				}
+			}
+		}
+
+		result = append(result, netIface)
+	}
+
+	return result, nil
+}
+
 type Device struct {
 	Device     string `json:"device"`
 	Type       string `json:"type"`
@@ -565,25 +611,65 @@ func GetDeviceRoutes(deviceName string) ([]Route, error) {
 	return routes, nil
 }
 
-func AddRoute(connectionName, destination, gateway, metric string) error {
-	args := []string{"connection", "modify", connectionName}
-	if destination != "" {
-		args = append(args, "ipv4.routes", destination)
-		if gateway != "" {
-			args = append(args, gateway)
-		}
-	}
-	_, err := execNmcli(args...)
-	if err != nil {
-		return err
+func AddRoute(interfaceName, destination, gateway, metric string) error {
+	if destination == "" {
+		return fmt.Errorf("destination is required")
 	}
 
+	// 1. Add route immediately using ip command
+	args := []string{"route", "add", destination}
+	if gateway != "" {
+		args = append(args, "via", gateway)
+	}
 	if metric != "" {
-		_, err = execNmcli("connection", "modify", connectionName, "ipv4.route-metric", metric)
-		return err
+		args = append(args, "metric", metric)
+	}
+	if interfaceName != "" {
+		args = append(args, "dev", interfaceName)
+	}
+
+	cmd := exec.Command("ip", args...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("ip route add failed: %s, output: %s", err, string(output))
+	}
+
+	connectionName, err := getConnectionByInterface(interfaceName)
+	if err != nil {
+		return nil
+	}
+
+	routeStr := destination
+	if gateway != "" {
+		routeStr = destination + " " + gateway
+	}
+	if metric != "" {
+		routeStr = routeStr + " " + metric
+	}
+
+	_, err = execNmcli("connection", "modify", connectionName, "+ipv4.routes", routeStr)
+	if err != nil {
+		return fmt.Errorf("route added but failed to persist: %v", err)
 	}
 
 	return nil
+}
+
+func getConnectionByInterface(interfaceName string) (string, error) {
+	output, err := execNmcli("-t", "-f", "NAME,DEVICE", "connection", "show")
+	if err != nil {
+		return "", err
+	}
+
+	lines := strings.Split(strings.TrimSpace(output), "\n")
+	for _, line := range lines {
+		fields := strings.Split(line, ":")
+		if len(fields) >= 2 && fields[1] == interfaceName {
+			return fields[0], nil
+		}
+	}
+
+	return "", fmt.Errorf("no connection found for interface %s", interfaceName)
 }
 
 func DeleteRoute(connectionName, destination string) error {
