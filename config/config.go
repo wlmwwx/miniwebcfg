@@ -13,6 +13,7 @@ type Config struct {
 	HTTPPass string `json:"http_pass"`
 	Port     string `json:"port"`
 	BindAddr string `json:"bind_addr"`
+	APNList  string `json:"apn_list"`
 }
 
 var (

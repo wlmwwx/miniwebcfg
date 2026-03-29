@@ -80,6 +80,8 @@ func main() {
 		api.DELETE("/routes", handlers.DeleteRoute)
 		api.GET("/settings", handlers.GetSettings)
 		api.PUT("/settings", handlers.UpdateSettings)
+		api.GET("/apn", handlers.GetAPN)
+		api.PUT("/apn", handlers.UpdateAPN)
 	}
 
 	if staticPath != "" {
