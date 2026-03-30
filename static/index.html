@@ -677,8 +677,8 @@
         
         async function connectDevice(device) {
             try {
-                await api(`/devices/${device}/disconnect`, { method: 'POST' });
-                showToast('Disconnected');
+                await api(`/devices/${device}/connect`, { method: 'POST' });
+                showToast('Connected');
                 loadDevices();
             } catch (e) {
                 showToast(e.message, 'error');

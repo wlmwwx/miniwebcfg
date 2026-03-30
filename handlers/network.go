@@ -220,6 +220,16 @@ func DisconnectDevice(c *gin.Context) {
 	respondSuccess(c, gin.H{"message": "Device disconnected: " + iface})
 }
 
+func ConnectDevice(c *gin.Context) {
+	iface := c.Param("interface")
+	err := nmcli.ConnectDevice(iface)
+	if err != nil {
+		respondError(c, http.StatusInternalServerError, err.Error())
+		return
+	}
+	respondSuccess(c, gin.H{"message": "Device connected: " + iface})
+}
+
 func GetDeviceStatus(c *gin.Context) {
 	iface := c.Param("interface")
 	status, err := nmcli.GetDeviceStatus(iface)

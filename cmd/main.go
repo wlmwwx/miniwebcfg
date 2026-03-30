@@ -73,6 +73,7 @@ func main() {
 		api.DELETE("/connections/:name", handlers.DeleteConnection)
 		api.POST("/connections/:name/up", handlers.UpConnection)
 		api.POST("/connections/:name/down", handlers.DownConnection)
+		api.POST("/devices/:interface/connect", handlers.ConnectDevice)
 		api.POST("/devices/:interface/disconnect", handlers.DisconnectDevice)
 		api.GET("/devices/:interface/status", handlers.GetDeviceStatus)
 		api.GET("/routes", handlers.GetRoutes)
