@@ -253,7 +253,34 @@ func ConnectWiFi(ssid, password, interfaceName string) error {
 }
 
 func DisconnectDevice(interfaceName string) error {
-	_, err := execNmcli("device", "disconnect", interfaceName)
+	// Check if device is already disconnected
+	status, err := GetDeviceStatus(interfaceName)
+	if err != nil {
+		return err
+	}
+	state := status["GENERAL.STATE"]
+	if state == "" {
+		state = status["STATE"]
+	}
+	if state == "disconnected" || state == "unavailable" {
+		return nil // Already disconnected, nothing to do
+	}
+	_, err = execNmcli("device", "disconnect", interfaceName)
+	return err
+}
+
+func ConnectDevice(interfaceName string) error {
+	connectionName, err := getConnectionByInterface(interfaceName)
+	if err != nil {
+		// No saved connection found, try to connect directly to device
+		_, err = execNmcli("device", "connect", interfaceName)
+		if err != nil {
+			return err
+		}
+		return nil
+	}
+	// Found saved connection, bring it up
+	_, err = execNmcli("connection", "up", "id", connectionName)
 	return err
 }
 
@@ -636,6 +663,7 @@ func AddRoute(interfaceName, destination, gateway, metric string) error {
 
 	connectionName, err := getConnectionByInterface(interfaceName)
 	if err != nil {
+		// Route added but can't be persisted without a saved connection
 		return nil
 	}
 
